@@ -6,9 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-/**
- * Request body for POST /api/v1/projects.
- */
+// The JSON body for creating a project (POST /api/v1/projects).
+// The owner is sent as just an id (ownerId). The service looks up the real developer.
 public class CreateProjectRequestDTO {
 
     @NotBlank(message = "Title is required and must not be blank")
@@ -19,7 +18,8 @@ public class CreateProjectRequestDTO {
     @Size(max = 2000, message = "Description must not exceed 2000 characters")
     private String description;
 
-    /** Optional. Defaults to OPEN. One of OPEN, IN_PROGRESS, COMPLETED, CANCELLED. */
+    // Optional. If not sent, the project starts as OPEN.
+    // Allowed values: OPEN, IN_PROGRESS, COMPLETED, CANCELLED
     private ProjectStatus status;
 
     @NotNull(message = "Owner id is required")

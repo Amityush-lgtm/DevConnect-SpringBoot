@@ -9,6 +9,6 @@ import java.util.Optional;
 @Repository
 public interface SkillRepository extends JpaRepository<Skill, Long> {
 
-    /** Derived Query : SELECT * FROM skills WHERE LOWER(name) = LOWER(?) */
+    // Find a skill by its name, ignoring upper/lower case ("java" finds "Java")
     Optional<Skill> findByNameIgnoreCase(String name);
 }

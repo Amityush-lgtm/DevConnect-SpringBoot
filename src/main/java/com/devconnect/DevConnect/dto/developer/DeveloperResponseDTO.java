@@ -3,11 +3,9 @@ package com.devconnect.DevConnect.dto.developer;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Response body for a developer. Used for single-object responses and,
- * as List&lt;DeveloperResponseDTO&gt;, for list responses.
- * The Developer entity itself is never returned from a controller.
- */
+// The JSON we send back for a developer.
+// Used for one developer, and also inside lists (List<DeveloperResponseDTO>).
+// We never send the Developer entity itself, only this.
 public class DeveloperResponseDTO {
 
     private Long id;
@@ -24,10 +22,8 @@ public class DeveloperResponseDTO {
     private LocalDateTime updatedAt;
 
 
-    /**
-     * Built by {@link com.devconnect.DevConnect.mapper.DeveloperMapper#toResponse}.
-     * The DTO is a plain, immutable data holder; it has no knowledge of entities.
-     */
+    // Created by DeveloperMapper.toResponse().
+    // This class just holds the data. There are no setters, so it can't be changed after it's built.
     public DeveloperResponseDTO(Long id,
                                 String name,
                                 String email,
@@ -54,7 +50,7 @@ public class DeveloperResponseDTO {
         this.updatedAt = updatedAt;
     }
 
-    // ─── Getters (required by Jackson to serialize the response) ───
+    // Getters: Jackson uses these to build the JSON (each getter becomes one JSON field)
 
     public Long getId() {
         return id;
@@ -84,12 +80,12 @@ public class DeveloperResponseDTO {
         return yearsOfExperience;
     }
 
-    /** Same JSON name ("gitHubUrl") as in the request DTOs. */
+    // Named "gitHubUrl" so it matches the name used in the requests
     public String getGitHubUrl() {
         return gitHubUrl;
     }
 
-    /** Same JSON name ("linkedInUrl") as in the request DTOs. */
+    // Named "linkedInUrl" so it matches the name used in the requests
     public String getLinkedInUrl() {
         return linkedInUrl;
     }

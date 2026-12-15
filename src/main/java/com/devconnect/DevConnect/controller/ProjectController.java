@@ -14,10 +14,10 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 import java.util.List;
 
-/**
- * HTTP layer for projects. Each method only binds input, delegates to the
- * service and builds the response. Errors (404 / 409 / 400) are turned into
- * responses by GlobalExceptionHandler.
+/*
+ * Handles all the project URLs.
+ * Same idea as DeveloperController: read the input, call the service,
+ * send back the response. Errors are handled by GlobalExceptionHandler.
  */
 @RestController
 @RequestMapping("/api/v1/projects")
@@ -29,7 +29,8 @@ public class ProjectController {
         this.projectService = projectService;
     }
 
-    /** GET /api/v1/projects → 200 with the list, or 204 if there are none. */
+    // GET /api/v1/projects
+    // 200 with the list, or 204 if there are no projects yet
     @GetMapping
     public ResponseEntity<List<ProjectResponseDTO>> getAllProjects() {
         List<ProjectResponseDTO> projects = projectService.getAllProjects();
@@ -41,13 +42,16 @@ public class ProjectController {
         return ResponseEntity.ok(projects);
     }
 
-    /** GET /api/v1/projects/{id} → 200, or 404 if not found. */
+    // GET /api/v1/projects/{id}
+    // 200 with the project, or 404 if the id does not exist
     @GetMapping("/{id}")
     public ResponseEntity<ProjectResponseDTO> getProjectById(@PathVariable Long id) {
         return ResponseEntity.ok(projectService.getProjectById(id));
     }
 
-    /** GET /api/v1/projects/search?skill=Java → projects whose owner or members have the skill; 204 if none. */
+    // GET /api/v1/projects/search?skill=Java
+    // Finds projects where the owner (or a member) has this skill.
+    // 200 with the projects, or 204 if none match
     @GetMapping("/search")
     public ResponseEntity<List<ProjectResponseDTO>> getProjectsBySkill(
             @RequestParam @NotBlank(message = "skill must not be blank") String skill) {
@@ -61,11 +65,15 @@ public class ProjectController {
         return ResponseEntity.ok(projects);
     }
 
-    /** POST /api/v1/projects → 201 with Location header, 400 if invalid, 404 if owner missing, 409 if title taken. */
+    // POST /api/v1/projects
+    // 201 with the new project (and a Location header)
+    // 400 if the body is invalid, 404 if the owner does not exist,
+    // 409 if this owner already has a project with the same title
     @PostMapping
     public ResponseEntity<ProjectResponseDTO> addProject(@Valid @RequestBody CreateProjectRequestDTO request) {
         ProjectResponseDTO responseDTO = projectService.addProject(request);
 
+        // Builds the URL of the new project, e.g. /api/v1/projects/3
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(responseDTO.getId())
@@ -74,14 +82,16 @@ public class ProjectController {
         return ResponseEntity.created(location).body(responseDTO);
     }
 
-    /** PUT /api/v1/projects/{id} → 200, 400 if invalid, 404 if project/owner missing, 409 if title taken. */
+    // PUT /api/v1/projects/{id}  (full update - replaces everything)
+    // 200, or 400 / 404 / 409
     @PutMapping("/{id}")
     public ResponseEntity<ProjectResponseDTO> replaceProject(@PathVariable Long id,
                                                              @Valid @RequestBody UpdateProjectRequestDTO request) {
         return ResponseEntity.ok(projectService.replaceProject(id, request));
     }
 
-    /** PATCH /api/v1/projects/{id} → 200, 400 if invalid, 404 if project/owner missing, 409 if title taken. */
+    // PATCH /api/v1/projects/{id}  (partial update - only the fields sent)
+    // 200, or 400 / 404 / 409
     @PatchMapping("/{id}")
     public ResponseEntity<ProjectResponseDTO> updateProject(@PathVariable Long id,
                                                             @Valid @RequestBody PatchProjectRequestDTO request) {

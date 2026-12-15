@@ -4,9 +4,9 @@ import jakarta.validation.constraints.*;
 
 import java.util.List;
 
-/**
- * Request body for POST /api/v1/developers.
- */
+// The JSON body for creating a developer (POST /api/v1/developers).
+// There is no id or createdAt here on purpose: the app sets those itself.
+// The annotations (@NotBlank, @Email, ...) are the rules each field must follow.
 public class CreateDeveloperRequestDTO {
 
     @NotBlank(message = "Name is required and must not be blank")
@@ -33,22 +33,19 @@ public class CreateDeveloperRequestDTO {
     @Max(value = 60, message = "Years of experience cannot exceed 60")
     private Double yearsOfExperience;
 
-    /**
-     * GitHub username must start with a letter or digit and may contain hyphens,
-     * but cannot start or end with a hyphen. Maximum 39 characters per GitHub rules.
-     * This field is optional.
-     */
+    // Optional. This is a GitHub username (not a full link), e.g. "alice-dev".
+    // Letters, numbers and single hyphens, max 39 characters (GitHub's own rules).
     @Pattern(regexp = DeveloperValidation.GITHUB_REGEX, message = DeveloperValidation.GITHUB_MESSAGE)
     private String gitHubUrl;
 
     @Size(max = 255, message = "LinkedIn URL must not exceed 255 characters")
     private String linkedInUrl;
 
-    /** Skill names, e.g. ["Java", "Spring"]. Unknown skills are created automatically. Optional. */
+    // Optional. Skill names like ["Java", "Spring"]. New skill names are created automatically.
     private List<@NotBlank(message = "Skill names must not be blank") String> skills;
 
     public CreateDeveloperRequestDTO() {
-        // Default constructor required by Jackson for JSON deserialization
+        // Empty constructor: Jackson needs it to turn the JSON into this object
     }
 
     public String getName() {

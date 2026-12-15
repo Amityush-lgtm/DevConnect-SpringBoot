@@ -4,21 +4,20 @@ import jakarta.validation.constraints.*;
 
 import java.util.List;
 
-/**
- * Request body for PATCH /api/v1/developers/{id} (partial update).
+/*
+ * The JSON body for a partial update (PATCH /api/v1/developers/{id}).
  *
- * Contract:
- *  - Omitted fields stay unchanged.
- *  - Explicit null is treated exactly like an omitted field: the value stays unchanged.
- *    (So a required field such as name or email can never be nulled out by PATCH.)
- *  - Fields that ARE sent are validated with the same rules as create.
- *  - To clear an optional field send an empty string: "city": "", "gitHubUrl": "", "linkedInUrl": "".
- *  - "skills", if sent, REPLACES the whole skill list; send [] to remove all skills.
- *  - id, createdAt and updatedAt are server-controlled and cannot be patched
- *    (unknown/extra JSON fields are ignored).
+ * Every field is optional. How it works:
+ *   - Fields you leave out stay the same.
+ *   - Fields you send as null ALSO stay the same (null = "no change").
+ *     This way you can't accidentally wipe out a required field like name or email.
+ *   - Fields you do send are checked with the same rules as when creating.
+ *   - To clear an optional field, send an empty string: "city": ""
+ *   - If you send "skills", it replaces the whole list. Send [] to remove all skills.
+ *   - id, createdAt and updatedAt can't be changed (extra fields in the JSON are ignored).
  *
- * Kept separate from the create/PUT DTOs because every field is optional here
- * and the required-field rules do not apply.
+ * This has its own class because here nothing is required,
+ * while in create and PUT most fields are required.
  */
 public class PatchDeveloperRequestDTO {
 

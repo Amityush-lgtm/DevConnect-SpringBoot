@@ -8,32 +8,36 @@ import com.devconnect.DevConnect.dto.project.ProjectResponseDTO;
 
 import java.util.List;
 
-/**
- * Business operations for developers.
- * Works with DTOs at its boundary so entities never leak to the controller.
+/*
+ * Everything the app can do with developers.
  *
- * Throws ResourceNotFoundException (404) when a developer does not exist and
- * DuplicateResourceException (409) when an email or phone number is already in use.
+ * It takes DTOs in and gives DTOs back, so the controller never
+ * touches the Developer entity directly.
+ *
+ * If a developer doesn't exist it throws ResourceNotFoundException (404).
+ * If an email or phone number is already used it throws DuplicateResourceException (409).
  */
 public interface DeveloperService {
 
-    /** Returns all the developers present in the database. */
+    // Get every developer
     List<DeveloperResponseDTO> getAllDevelopers();
 
+    // Get one developer by id
     DeveloperResponseDTO getDeveloperByID(Long developerId);
 
-    /** Returns developers who have the given skill (case insensitive). */
+    // Get developers who have this skill (ignores upper/lower case)
     List<DeveloperResponseDTO> getDevelopersBySkill(String skill);
 
+    // Create a new developer
     DeveloperResponseDTO addDeveloper(CreateDeveloperRequestDTO requestDTO);
 
-    /** Full update (PUT): replaces every field of the developer. */
+    // PUT: replace all the developer's fields
     DeveloperResponseDTO replaceDeveloper(Long developerId, UpdateDeveloperRequestDTO requestDTO);
 
-    /** Partial update (PATCH): changes only the fields that were sent. */
+    // PATCH: change only the fields that were sent
     DeveloperResponseDTO updateDeveloper(Long developerId, PatchDeveloperRequestDTO requestDTO);
 
-    /** Returns the projects owned by the developer, via the Developer.ownedProjects relationship. */
+    // Get the projects this developer owns
     List<ProjectResponseDTO> getProjectsByDeveloperId(Long developerId);
 
 }

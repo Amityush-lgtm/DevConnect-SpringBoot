@@ -10,17 +10,22 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Converts between developer DTOs and the Developer entity. Used only by the service layer.
+/*
+ * Copies data between the developer DTOs and the Developer entity.
+ * Only the service uses this class.
  *
- * The mapper copies fields and nothing else: it never touches repositories, never checks
- * business rules, and never sets server-managed fields (developerId, createdAt, updatedAt).
- * Related entities (skills) are resolved by the service through repositories and passed in.
+ * The mapper ONLY copies fields. It does not:
+ *   - talk to the database
+ *   - check any rules (that is the service's job)
+ *   - set the id, createdAt or updatedAt (the database / JPA sets those)
+ *
+ * Skills come in already loaded from the database by the service.
  */
 @Component
 public class DeveloperMapper {
 
-    /** Create: builds a NEW entity from the request. The id and timestamps are assigned by JPA. */
+    // For POST: makes a brand new Developer from the request.
+    // We don't set the id or the dates here; they are filled in when it is saved.
     public Developer toEntity(CreateDeveloperRequestDTO dto, List<Skill> skills) {
         Developer developer = new Developer();
         developer.setName(dto.getName().trim());
@@ -35,7 +40,8 @@ public class DeveloperMapper {
         return developer;
     }
 
-    /** Full update (PUT): overwrites every permitted field; omitted optional fields are cleared. */
+    // For PUT: overwrites every field on the existing developer.
+    // Optional fields that were left out become empty (null).
     public void applyFullUpdate(Developer developer, UpdateDeveloperRequestDTO dto, List<Skill> skills) {
         developer.setName(dto.getName().trim());
         developer.setEmail(dto.getEmail().trim());
@@ -48,12 +54,10 @@ public class DeveloperMapper {
         developer.setSkills(skills);
     }
 
-    /**
-     * Partial update (PATCH): only non-null fields are applied; null means "leave unchanged".
-     * An empty string clears an optional field.
-     *
-     * @param skills the resolved skills if the request sent "skills", or null to leave skills unchanged
-     */
+    // For PATCH: only changes the fields that were sent.
+    //   - a field that is null (not sent, or sent as null) is left as it is
+    //   - an empty string "" clears an optional field (city, gitHubUrl, linkedInUrl)
+    //   - skills is null if the request didn't send skills, so we leave them alone
     public void applyPartialUpdate(Developer developer, PatchDeveloperRequestDTO dto, List<Skill> skills) {
         if (dto.getName() != null) {
             developer.setName(dto.getName().trim());
@@ -84,10 +88,8 @@ public class DeveloperMapper {
         }
     }
 
-    /**
-     * Entity → response DTO. Skills are flattened to a sorted list of names.
-     * Must be called inside a transaction, because skills are lazily loaded.
-     */
+    // Turns a Developer entity into the JSON we send back.
+    // Skills are sent as a simple sorted list of names, e.g. ["Java", "Spring"].
     public DeveloperResponseDTO toResponse(Developer developer) {
         List<String> skillNames = developer.getSkills() == null
                 ? List.of()
@@ -112,6 +114,7 @@ public class DeveloperMapper {
         return developers.stream().map(this::toResponse).toList();
     }
 
+    // "" or "   " becomes null, anything else is trimmed
     private static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();
     }

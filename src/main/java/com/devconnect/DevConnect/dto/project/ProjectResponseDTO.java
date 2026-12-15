@@ -4,11 +4,9 @@ import com.devconnect.DevConnect.model.ProjectStatus;
 
 import java.time.LocalDateTime;
 
-/**
- * Response body for a project. Used for single-object responses and,
- * as List&lt;ProjectResponseDTO&gt;, for list responses.
- * The owner is flattened to id + name so the Developer entity is never exposed.
- */
+// The JSON we send back for a project.
+// Used for one project, and also inside lists (List<ProjectResponseDTO>).
+// The owner is shown as just ownerId + ownerName, not the whole developer.
 public class ProjectResponseDTO {
 
     private Long id;
@@ -21,10 +19,8 @@ public class ProjectResponseDTO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    /**
-     * Built by {@link com.devconnect.DevConnect.mapper.ProjectMapper#toResponse}.
-     * The DTO is a plain, immutable data holder; it has no knowledge of entities.
-     */
+    // Created by ProjectMapper.toResponse().
+    // This class just holds the data. There are no setters, so it can't be changed after it's built.
     public ProjectResponseDTO(Long id,
                               String title,
                               String description,
@@ -45,7 +41,7 @@ public class ProjectResponseDTO {
         this.updatedAt = updatedAt;
     }
 
-    // ─── Getters (required by Jackson to serialize the response) ───
+    // Getters: Jackson uses these to build the JSON (each getter becomes one JSON field)
 
     public Long getId() {
         return id;

@@ -22,63 +22,62 @@ import java.util.Optional;
 @Repository
 public interface DeveloperRepository extends JpaRepository<Developer, Long> {
 
-    // ─── Methods Inherited from JpaRepository ────────────────────
-    // These are automatically available — no implementation needed:
+    // Methods we get for free from JpaRepository (no code needed):
     //
-    // Developer save(Developer developer)        → INSERT or UPDATE
-    // Optional<Developer> findById(Long id)      → SELECT WHERE id = ?
-    // List<Developer> findAll()                  → SELECT * FROM developers
-    // Page<Developer> findAll(Pageable pageable) → paginated SELECT
-    // void deleteById(Long id)                   → DELETE WHERE id = ?
-    // boolean existsById(Long id)                → SELECT COUNT WHERE id = ?
-    // long count()                               → SELECT COUNT(*)
-    // void deleteAll()                           → DELETE all rows
+    // Developer save(Developer developer)        -> INSERT or UPDATE
+    // Optional<Developer> findById(Long id)      -> SELECT WHERE id = ?
+    // List<Developer> findAll()                  -> SELECT * FROM developers
+    // Page<Developer> findAll(Pageable pageable) -> paginated SELECT
+    // void deleteById(Long id)                   -> DELETE WHERE id = ?
+    // boolean existsById(Long id)                -> SELECT COUNT WHERE id = ?
+    // long count()                               -> SELECT COUNT(*)
+    // void deleteAll()                           -> DELETE all rows
 
 
-    // ─── Derived Query Methods ────────────────────────────────────
-    // Spring reads the method NAME and generates SQL automatically.
-    // This is called "Query Method Derivation".
+    // Derived query methods:
+    // Spring reads the method NAME and writes the SQL for us.
 
-    /** Derived Query : SELECT * FROM developers WHERE email = ? */
+    // SELECT * FROM developers WHERE email = ?
     Optional<Developer> findByEmail(String email);
 
-    /** Derived Query : SELECT * FROM developers WHERE email LIKE %domainName% */
+    // SELECT * FROM developers WHERE email LIKE %domainName%
     List<Developer> findByEmailContaining(String domainName);
 
-    /** Derived Query : SELECT * FROM developers WHERE phone_number = ? */
+    // SELECT * FROM developers WHERE phone_number = ?
     Optional<Developer> findByPhoneNumber(String phoneNumber);
 
-    /**
-     * Derived Query : SELECT * FROM developers WHERE email = ? OR phone_number = ?
-     * Not used by the service: if the email matches one developer and the phone number
-     * another, this throws IncorrectResultSizeDataAccessException. The service uses the
-     * separate existsBy... checks below instead.
-     */
+    // SELECT * FROM developers WHERE email = ? OR phone_number = ?
+    // Note: we don't use this one. If the email belongs to one developer and the
+    // phone number to another, it finds 2 rows and crashes (it can only return 1).
+    // So the service uses the existsBy... methods below instead.
     Optional<Developer> findByEmailOrPhoneNumber(String email, String phoneNumber);
 
-    // ─── Duplicate checks (used to return 409 Conflict) ───────────
 
+    // Duplicate checks (if one returns true, the service sends 409 Conflict)
+
+    // Is this email already used? (ignores upper/lower case)
     boolean existsByEmailIgnoreCase(String email);
 
+    // Is this phone number already used?
     boolean existsByPhoneNumber(String phoneNumber);
 
-    /** True if ANOTHER developer (not the one being updated) already uses this email. */
+    // Same checks for updates: is the email used by SOMEONE ELSE?
+    // (We skip the developer being updated, otherwise keeping your own email would fail.)
     boolean existsByEmailIgnoreCaseAndDeveloperIdNot(String email, Long developerId);
 
-    /** True if ANOTHER developer (not the one being updated) already uses this phone number. */
     boolean existsByPhoneNumberAndDeveloperIdNot(String phoneNumber, Long developerId);
 
-    /**
-     * Custom JPQL query for skill-based search.
-     * JPQL (Java Persistence Query Language) uses entity class names and field names,
-     * not table/column names.
+
+    /*
+     * Skill search, written in JPQL.
+     * JPQL looks like SQL but uses the Java class and field names
+     * (Developer, d.skills, s.name) instead of table and column names.
      *
-     * This query:
-     *   - Selects distinct Developer objects
-     *   - Joins on the skills collection
-     *   - Filters where skill name matches (case insensitive)
-     *   - DISTINCT guarantees each developer appears once even though the
-     *     query joins a collection; ORDER BY gives a stable result order
+     * What it does:
+     *   - joins each developer with their skills
+     *   - keeps developers who have a skill with this name (ignoring case)
+     *   - DISTINCT makes sure each developer shows up only once
+     *   - ORDER BY keeps the results in id order
      */
     @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s" +
             " WHERE LOWER(s.name) = LOWER(:skillName)" +

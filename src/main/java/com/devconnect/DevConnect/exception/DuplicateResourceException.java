@@ -1,10 +1,8 @@
 package com.devconnect.DevConnect.exception;
 
-/**
- * Thrown when a create/update would violate a uniqueness rule
- * (e.g. an email or phone number that is already registered).
- * Mapped to HTTP 409 by {@link GlobalExceptionHandler}.
- */
+// We throw this when saving would create a duplicate,
+// e.g. an email or phone number that another developer already uses.
+// GlobalExceptionHandler turns it into a 409 Conflict.
 public class DuplicateResourceException extends RuntimeException {
 
     public DuplicateResourceException(String message) {

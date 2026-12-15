@@ -11,32 +11,34 @@ import java.util.List;
 @Repository
 public interface ProjectRepository extends JpaRepository<Project, Long> {
 
-    // ─── Duplicate checks (used to return 409 Conflict) ───────────
-    // Rule: one developer cannot own two projects with the same title.
+    // Duplicate checks
+    // Our rule: one developer can't own two projects with the same title.
 
+    // Does this owner already have a project with this title? (ignores case)
     boolean existsByOwner_DeveloperIdAndTitleIgnoreCase(Long ownerId, String title);
 
+    // Same check for updates, but skipping the project being updated
     boolean existsByOwner_DeveloperIdAndTitleIgnoreCaseAndProjectIdNot(Long ownerId, String title, Long projectId);
 
-    // ─── Projects by developer ────────────────────────────────────
 
-    /**
-     * Derived Query over the Project.owner (@ManyToOne) relationship:
-     *   SELECT p FROM Project p WHERE p.owner.developerId = ?1 ORDER BY p.projectId
-     * Returns an empty list when the developer owns no projects.
-     */
+    // Projects by developer
+    // "Owner_DeveloperId" means: go to the project's owner, then use the owner's id.
+    // Spring turns it into: SELECT p FROM Project p WHERE p.owner.developerId = ? ORDER BY p.projectId
+    // Gives an empty list if the developer owns no projects.
     List<Project> findByOwner_DeveloperIdOrderByProjectIdAsc(Long developerId);
 
-    /**
-     * Skill-based project search: returns projects whose team has the skill,
-     * i.e. the owner OR any project member has a skill with that name
-     * (case insensitive). Uses the existing relationships:
-     *   Project.owner -> Developer.skills
-     *   Project.members -> ProjectMember.developer -> Developer.skills
+
+    /*
+     * Project skill search.
+     * A project doesn't have skills of its own, so we look at its team:
+     * a project matches if its OWNER or any of its MEMBERS has the skill.
      *
-     * JPQL is used because this spans several collection joins, which a derived
-     * method name cannot express clearly. The joins can produce one row per
-     * matching owner skill / member, so DISTINCT removes duplicate projects.
+     *   owner skills:  project -> owner -> skills
+     *   member skills: project -> members -> developer -> skills
+     *
+     * This is too long for a method name, so it is written in JPQL.
+     * The joins can return the same project more than once,
+     * so DISTINCT removes the repeats.
      */
     @Query("SELECT DISTINCT p FROM Project p" +
             " LEFT JOIN p.owner o LEFT JOIN o.skills os" +

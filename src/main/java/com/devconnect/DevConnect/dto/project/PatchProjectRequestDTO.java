@@ -5,17 +5,16 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-/**
- * Request body for PATCH /api/v1/projects/{id} (partial update).
+/*
+ * The JSON body for a partial update (PATCH /api/v1/projects/{id}).
  *
- * Contract:
- *  - Omitted fields stay unchanged.
- *  - Explicit null is treated exactly like an omitted field: the value stays unchanged.
- *    Every Project field is required in the model, so none of them can be cleared.
- *  - Fields that ARE sent are validated with the same rules as create.
- *  - ownerId, if sent, transfers ownership to that developer (404 if it does not exist).
- *  - id, createdAt and updatedAt are server-controlled and cannot be patched
- *    (unknown/extra JSON fields are ignored).
+ * Every field is optional. How it works:
+ *   - Fields you leave out stay the same.
+ *   - Fields you send as null also stay the same (null = "no change").
+ *     All project fields are required in the database, so none of them can be cleared.
+ *   - Fields you do send are checked with the same rules as when creating.
+ *   - Sending ownerId moves the project to that developer (404 if they don't exist).
+ *   - id, createdAt and updatedAt can't be changed (extra fields in the JSON are ignored).
  */
 public class PatchProjectRequestDTO {
 

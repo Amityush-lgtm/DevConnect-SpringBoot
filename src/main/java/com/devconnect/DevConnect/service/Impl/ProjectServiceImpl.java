@@ -17,10 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/**
- * Business logic for projects: resolves the owner through DeveloperRepository (404 if missing),
- * applies the duplicate-title rule (409), and delegates all DTO ⇄ entity conversion to
- * {@link ProjectMapper}.
+/*
+ * The actual logic for projects.
+ *
+ * Main rules:
+ *   - the owner (ownerId) must be a real developer, otherwise 404
+ *   - one developer can't own two projects with the same title, otherwise 409
+ *
+ * Copying fields between DTOs and entities is done by ProjectMapper.
  */
 @Service
 public class ProjectServiceImpl implements ProjectService {
@@ -58,10 +62,13 @@ public class ProjectServiceImpl implements ProjectService {
     @Override
     @Transactional
     public ProjectResponseDTO addProject(CreateProjectRequestDTO requestDTO) {
-        // Resolve the related entity through its repository before assigning it.
+        // 1. The request only has the owner's id, so we load the real developer first (404 if missing)
         Developer owner = findDeveloperOrThrow(requestDTO.getOwnerId());
+
+        // 2. Check the title rule (409 if this owner already has a project with this title)
         ensureTitleAvailable(owner, requestDTO.getTitle().trim(), null);
 
+        // 3. Build the project, save it, and send it back
         Project project = projectMapper.toEntity(requestDTO, owner);
 
         return projectMapper.toResponse(projectRepository.saveAndFlush(project));
@@ -70,7 +77,7 @@ public class ProjectServiceImpl implements ProjectService {
     @Override
     @Transactional
     public ProjectResponseDTO replaceProject(Long projectId, UpdateProjectRequestDTO requestDTO) {
-        // Load the existing entity: its id and createdAt are preserved.
+        // Load the existing project so the id and createdAt stay the same
         Project project = findProjectOrThrow(projectId);
         Developer owner = findDeveloperOrThrow(requestDTO.getOwnerId());
         ensureTitleAvailable(owner, requestDTO.getTitle().trim(), projectId);
@@ -83,15 +90,17 @@ public class ProjectServiceImpl implements ProjectService {
     @Override
     @Transactional
     public ProjectResponseDTO updateProject(Long projectId, PatchProjectRequestDTO requestDTO) {
-        // Load the existing entity: its id and createdAt are preserved.
+        // Load the existing project so the id and createdAt stay the same
         Project project = findProjectOrThrow(projectId);
 
-        // Resolve the new owner only if one was sent; null tells the mapper to keep the current owner.
+        // Only look up a new owner if ownerId was sent.
+        // null means "keep the current owner".
         Developer newOwner = requestDTO.getOwnerId() != null
                 ? findDeveloperOrThrow(requestDTO.getOwnerId())
                 : null;
 
-        // The title rule depends on the resulting owner + title, so check it if either changes.
+        // If the title or the owner is changing, check the title rule
+        // using what the project WILL look like after the update.
         if (newOwner != null || requestDTO.getTitle() != null) {
             Developer resultingOwner = newOwner != null ? newOwner : project.getOwner();
             String resultingTitle = requestDTO.getTitle() != null ? requestDTO.getTitle().trim() : project.getTitle();
@@ -103,23 +112,24 @@ public class ProjectServiceImpl implements ProjectService {
         return projectMapper.toResponse(projectRepository.saveAndFlush(project));
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────
 
+    // ---------- Helper methods ----------
+
+    // Find the project, or throw a "not found" error (404)
     private Project findProjectOrThrow(Long projectId) {
         return projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Project", projectId));
     }
 
+    // Find the developer, or throw a "not found" error (404)
     private Developer findDeveloperOrThrow(Long developerId) {
         return developerRepository.findById(developerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", developerId));
     }
 
-    /**
-     * Rule: one developer cannot own two projects with the same title (case insensitive).
-     *
-     * @param projectId the project being updated (excluded from the check), or null on create
-     */
+    // Throw a 409 if this owner already has a project with this title (ignoring case).
+    // projectId is null when creating. When updating it is the project's own id,
+    // so the project doesn't count as a duplicate of itself.
     private void ensureTitleAvailable(Developer owner, String title, Long projectId) {
         boolean taken = projectId == null
                 ? projectRepository.existsByOwner_DeveloperIdAndTitleIgnoreCase(owner.getDeveloperId(), title)

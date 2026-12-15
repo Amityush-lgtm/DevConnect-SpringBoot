@@ -3,9 +3,9 @@ package com.devconnect.DevConnect.dto;
 import java.time.LocalDateTime;
 import java.util.Map;
 
-/**
- * Uniform error body returned for 400 / 404 / 409 responses.
- */
+// The JSON we send back when something goes wrong (400, 404 or 409).
+// Every error has the same shape, so the client always knows what to expect.
+// fieldErrors is only filled in for validation errors, e.g. {"email": "Email must be a valid email address"}
 public class ErrorResponseDTO {
 
     private final LocalDateTime timestamp = LocalDateTime.now();

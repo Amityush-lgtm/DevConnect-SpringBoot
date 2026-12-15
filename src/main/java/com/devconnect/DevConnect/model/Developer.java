@@ -148,7 +148,8 @@ public class Developer {
         return skills;
     }
 
-    /** Replaces the developer's skills with the given list (used by full and partial updates). */
+    // Replaces the developer's skills with the new list.
+    // (The starter version added to the old list, so a PUT would keep old skills.)
     public void setSkills(List<Skill> skills) {
         if (this.skills == null) {
             this.skills = new ArrayList<>();

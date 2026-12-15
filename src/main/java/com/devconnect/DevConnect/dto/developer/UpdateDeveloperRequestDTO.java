@@ -4,16 +4,16 @@ import jakarta.validation.constraints.*;
 
 import java.util.List;
 
-/**
- * Request body for PUT /api/v1/developers/{id} (full update).
+/*
+ * The JSON body for a full update (PUT /api/v1/developers/{id}).
  *
- * A full update replaces the whole resource, so every required field must be sent.
- * Optional fields (city, gitHubUrl, linkedInUrl, skills) that are omitted, null or "" are cleared.
+ * PUT means "replace everything", so all the required fields must be sent.
+ * Optional fields (city, gitHubUrl, linkedInUrl, skills) that are left out get cleared.
  *
- * Why this is not the same class as CreateDeveloperRequestDTO even though the fields match:
- * the two contracts mean different things (create a new resource vs. replace an existing one,
- * where the duplicate check excludes the developer being updated), and they are allowed to
- * evolve independently — e.g. if email becomes immutable after creation, only this DTO changes.
+ * Why not just reuse CreateDeveloperRequestDTO? The fields are the same today,
+ * but creating and replacing are different actions. Keeping them separate means
+ * we can change one later (e.g. stop people changing their email) without
+ * breaking the other.
  */
 public class UpdateDeveloperRequestDTO {
 

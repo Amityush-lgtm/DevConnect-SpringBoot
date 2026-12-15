@@ -15,18 +15,22 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 import java.util.List;
 
-/**
- * HTTP layer for developers. Each method only binds input, delegates to the
- * service and builds the response. Errors (404 / 409 / 400) are turned into
- * responses by GlobalExceptionHandler.
+/*
+ * Handles all the developer URLs.
+ *
+ * The controller only does three things:
+ *   1. reads the input (path id, query param or JSON body)
+ *   2. calls the service
+ *   3. sends back the response with the right status code
+ *
+ * If the service throws an error (not found, duplicate, ...), the
+ * GlobalExceptionHandler turns it into a 404 / 409 / 400 response.
  */
 @RestController
 @RequestMapping("/api/v1/developers")
 public class DeveloperController {
 
-    /*
-    Constructor Injection
-     */
+    // Spring gives us the service through the constructor (constructor injection)
     private final DeveloperService developerService;
 
     public DeveloperController(DeveloperService developerService) {
@@ -34,7 +38,8 @@ public class DeveloperController {
     }
 
 
-    /** GET /api/v1/developers → 200 with the list, or 204 if there are none. */
+    // GET /api/v1/developers
+    // 200 with the list, or 204 if there are no developers yet
     @GetMapping
     public ResponseEntity<List<DeveloperResponseDTO>> getAllDevelopers() {
         List<DeveloperResponseDTO> allDevelopers = developerService.getAllDevelopers();
@@ -46,13 +51,15 @@ public class DeveloperController {
         return ResponseEntity.ok(allDevelopers);
     }
 
-    /** GET /api/v1/developers/{id} → 200, or 404 if not found. */
+    // GET /api/v1/developers/{id}
+    // 200 with the developer, or 404 if the id does not exist
     @GetMapping("/{id}")
     public ResponseEntity<DeveloperResponseDTO> getDeveloperByID(@PathVariable Long id) {
         return ResponseEntity.ok(developerService.getDeveloperByID(id));
     }
 
-    /** GET /api/v1/developers/search?skill=Java → 200 with matches, or 204 if none. */
+    // GET /api/v1/developers/search?skill=Java
+    // 200 with matching developers, or 204 if nobody has that skill
     @GetMapping("/search")
     public ResponseEntity<List<DeveloperResponseDTO>> getDevelopersBySkill(
             @RequestParam @NotBlank(message = "skill must not be blank") String skill) {
@@ -66,11 +73,14 @@ public class DeveloperController {
         return ResponseEntity.ok(developersWithSkill);
     }
 
-    /** POST /api/v1/developers → 201 with Location header, 400 if invalid, 409 if email/phone taken. */
+    // POST /api/v1/developers
+    // 201 with the new developer (and a Location header pointing to it)
+    // 400 if the body is invalid, 409 if the email or phone is already used
     @PostMapping
     public ResponseEntity<DeveloperResponseDTO> addDeveloper(@Valid @RequestBody CreateDeveloperRequestDTO request) {
         DeveloperResponseDTO responseDTO = developerService.addDeveloper(request);
 
+        // Builds the URL of the new developer, e.g. /api/v1/developers/5
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(responseDTO.getId())
@@ -79,21 +89,25 @@ public class DeveloperController {
         return ResponseEntity.created(location).body(responseDTO);
     }
 
-    /** PUT /api/v1/developers/{id} → 200, 400 if invalid, 404 if not found, 409 if email/phone taken. */
+    // PUT /api/v1/developers/{id}  (full update - replaces everything)
+    // 200, or 400 / 404 / 409
     @PutMapping("/{id}")
     public ResponseEntity<DeveloperResponseDTO> replaceDeveloper(@PathVariable Long id,
                                                                  @Valid @RequestBody UpdateDeveloperRequestDTO request) {
         return ResponseEntity.ok(developerService.replaceDeveloper(id, request));
     }
 
-    /** PATCH /api/v1/developers/{id} → 200, 400 if invalid, 404 if not found, 409 if email/phone taken. */
+    // PATCH /api/v1/developers/{id}  (partial update - only the fields sent)
+    // 200, or 400 / 404 / 409
     @PatchMapping("/{id}")
     public ResponseEntity<DeveloperResponseDTO> updateDeveloper(@PathVariable Long id,
                                                                 @Valid @RequestBody PatchDeveloperRequestDTO request) {
         return ResponseEntity.ok(developerService.updateDeveloper(id, request));
     }
 
-    /** GET /api/v1/developers/{id}/projects → 200 with owned projects, 204 if none, 404 if developer not found. */
+    // GET /api/v1/developers/{id}/projects
+    // 200 with the projects this developer owns, 204 if they own none,
+    // 404 if the developer does not exist
     @GetMapping("/{id}/projects")
     public ResponseEntity<List<ProjectResponseDTO>> getProjectsByDeveloperId(@PathVariable Long id) {
         List<ProjectResponseDTO> projects = developerService.getProjectsByDeveloperId(id);

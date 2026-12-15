@@ -11,17 +11,19 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Converts between project DTOs and the Project entity. Used only by the service layer.
+/*
+ * Copies data between the project DTOs and the Project entity.
+ * Only the service uses this class.
  *
- * The mapper copies fields and nothing else: it never touches repositories, never checks
- * business rules, and never sets server-managed fields (projectId, createdAt, updatedAt).
- * The owner is resolved by the service through DeveloperRepository and passed in.
+ * Like DeveloperMapper, it ONLY copies fields: no database calls, no rule checks,
+ * and it never sets the id, createdAt or updatedAt.
+ *
+ * The owner comes in already loaded from the database by the service.
  */
 @Component
 public class ProjectMapper {
 
-    /** Create: builds a NEW entity. Status defaults to OPEN when not sent. */
+    // For POST: makes a brand new Project. If no status was sent, it starts as OPEN.
     public Project toEntity(CreateProjectRequestDTO dto, Developer owner) {
         Project project = new Project();
         project.setTitle(dto.getTitle().trim());
@@ -31,7 +33,7 @@ public class ProjectMapper {
         return project;
     }
 
-    /** Full update (PUT): overwrites every permitted field. */
+    // For PUT: overwrites every field on the existing project.
     public void applyFullUpdate(Project project, UpdateProjectRequestDTO dto, Developer owner) {
         project.setTitle(dto.getTitle().trim());
         project.setDescription(dto.getDescription());
@@ -39,11 +41,8 @@ public class ProjectMapper {
         project.setOwner(owner);
     }
 
-    /**
-     * Partial update (PATCH): only non-null fields are applied; null means "leave unchanged".
-     *
-     * @param owner the resolved new owner if the request sent "ownerId", or null to keep the current owner
-     */
+    // For PATCH: only changes the fields that were sent.
+    // A null field is left as it is. owner is null if no new ownerId was sent.
     public void applyPartialUpdate(Project project, PatchProjectRequestDTO dto, Developer owner) {
         if (dto.getTitle() != null) {
             project.setTitle(dto.getTitle().trim());
@@ -59,10 +58,9 @@ public class ProjectMapper {
         }
     }
 
-    /**
-     * Entity → response DTO. The owner is flattened to id + name (no nested entity graph).
-     * Must be called inside a transaction, because owner and members are lazily loaded.
-     */
+    // Turns a Project entity into the JSON we send back.
+    // We only send the owner's id and name, not the whole developer object.
+    // (Sending the whole object would also send their projects, which send the owner again... forever.)
     public ProjectResponseDTO toResponse(Project project) {
         Developer owner = project.getOwner();
         return new ProjectResponseDTO(

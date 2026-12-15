@@ -7,27 +7,31 @@ import com.devconnect.DevConnect.dto.project.UpdateProjectRequestDTO;
 
 import java.util.List;
 
-/**
- * Business operations for projects.
- * Works with DTOs at its boundary so entities never leak to the controller.
+/*
+ * Everything the app can do with projects.
  *
- * Throws ResourceNotFoundException (404) when a project or its owner does not exist and
- * DuplicateResourceException (409) when the owner already has a project with that title.
+ * Takes DTOs in and gives DTOs back, like DeveloperService.
+ *
+ * If the project or its owner doesn't exist it throws ResourceNotFoundException (404).
+ * If the owner already has a project with the same title it throws DuplicateResourceException (409).
  */
 public interface ProjectService {
 
+    // Get every project
     List<ProjectResponseDTO> getAllProjects();
 
+    // Get one project by id
     ProjectResponseDTO getProjectById(Long projectId);
 
-    /** Returns projects whose owner or any member has the given skill (case insensitive). */
+    // Get projects where the owner or a member has this skill (ignores upper/lower case)
     List<ProjectResponseDTO> getProjectsBySkill(String skill);
 
+    // Create a new project
     ProjectResponseDTO addProject(CreateProjectRequestDTO requestDTO);
 
-    /** Full update (PUT): replaces every field of the project. */
+    // PUT: replace all the project's fields
     ProjectResponseDTO replaceProject(Long projectId, UpdateProjectRequestDTO requestDTO);
 
-    /** Partial update (PATCH): changes only the fields that were sent. */
+    // PATCH: change only the fields that were sent
     ProjectResponseDTO updateProject(Long projectId, PatchProjectRequestDTO requestDTO);
 }

@@ -6,12 +6,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-/**
- * Request body for PUT /api/v1/projects/{id} (full update).
- * A full update replaces the whole resource, so every field is required.
+/*
+ * The JSON body for a full update (PUT /api/v1/projects/{id}).
+ * PUT replaces everything, so every field is required.
  *
- * Not the same class as CreateProjectRequestDTO because the contracts differ:
- * on create "status" is optional (defaults to OPEN); on a full replace it is required.
+ * This is a different class from CreateProjectRequestDTO because the rules differ:
+ * when creating, status is optional (it starts as OPEN), but in PUT it is required.
  */
 public class UpdateProjectRequestDTO {
 
