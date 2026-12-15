@@ -20,8 +20,8 @@ public class DeveloperResponseDTO {
     private String bio;
     private String city;
     private Double yearsOfExperience;
-    private String githubUrl;
-    private String linkedinUrl;
+    private String gitHubUrl;
+    private String linkedInUrl;
     private List<String> skills;    // Flattened from List<Skill> — client gets names only
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -53,8 +53,8 @@ public class DeveloperResponseDTO {
         response.bio = developer.getBio();
         response.city = developer.getCity();
         response.yearsOfExperience = developer.getYearsOfExperience();
-        response.githubUrl = developer.getGithubInURL();
-        response.linkedinUrl = developer.getLinkedInURL();
+        response.gitHubUrl = developer.getGithubInURL();
+        response.linkedInUrl = developer.getLinkedInURL();
 
         if (developer.getSkills() != null) {
             response.skills = developer.getSkills()
@@ -102,12 +102,14 @@ public class DeveloperResponseDTO {
         return yearsOfExperience;
     }
 
-    public String getGithubUrl() {
-        return githubUrl;
+    /** Same JSON name ("gitHubUrl") as in the request DTOs. */
+    public String getGitHubUrl() {
+        return gitHubUrl;
     }
 
-    public String getLinkedinUrl() {
-        return linkedinUrl;
+    /** Same JSON name ("linkedInUrl") as in the request DTOs. */
+    public String getLinkedInUrl() {
+        return linkedInUrl;
     }
 
     public List<String> getSkills() {

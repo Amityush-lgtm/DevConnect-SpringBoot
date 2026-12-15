@@ -7,9 +7,18 @@ import java.util.List;
 /**
  * Request body for PATCH /api/v1/developers/{id} (partial update).
  *
- * Every field is optional: only the fields present (non-null) in the request are changed.
- * Fields that ARE sent are validated with the same rules as create.
- * If "skills" is sent, it replaces the developer's skill list.
+ * Contract:
+ *  - Omitted fields stay unchanged.
+ *  - Explicit null is treated exactly like an omitted field: the value stays unchanged.
+ *    (So a required field such as name or email can never be nulled out by PATCH.)
+ *  - Fields that ARE sent are validated with the same rules as create.
+ *  - To clear an optional field send an empty string: "city": "", "gitHubUrl": "", "linkedInUrl": "".
+ *  - "skills", if sent, REPLACES the whole skill list; send [] to remove all skills.
+ *  - id, createdAt and updatedAt are server-controlled and cannot be patched
+ *    (unknown/extra JSON fields are ignored).
+ *
+ * Kept separate from the create/PUT DTOs because every field is optional here
+ * and the required-field rules do not apply.
  */
 public class PatchDeveloperRequestDTO {
 

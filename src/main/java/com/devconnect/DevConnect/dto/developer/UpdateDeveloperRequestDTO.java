@@ -8,7 +8,12 @@ import java.util.List;
  * Request body for PUT /api/v1/developers/{id} (full update).
  *
  * A full update replaces the whole resource, so every required field must be sent.
- * Optional fields (city, gitHubUrl, linkedInUrl, skills) that are omitted are cleared.
+ * Optional fields (city, gitHubUrl, linkedInUrl, skills) that are omitted, null or "" are cleared.
+ *
+ * Why this is not the same class as CreateDeveloperRequestDTO even though the fields match:
+ * the two contracts mean different things (create a new resource vs. replace an existing one,
+ * where the duplicate check excludes the developer being updated), and they are allowed to
+ * evolve independently — e.g. if email becomes immutable after creation, only this DTO changes.
  */
 public class UpdateDeveloperRequestDTO {
 

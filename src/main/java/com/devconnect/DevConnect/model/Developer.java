@@ -65,7 +65,7 @@ public class Developer {
     @Column(name = "years_of_experience")
     private Double yearsOfExperience;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "updated_at")
