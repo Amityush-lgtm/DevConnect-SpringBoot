@@ -11,6 +11,13 @@ import java.util.List;
 @Repository
 public interface ProjectRepository extends JpaRepository<Project, Long> {
 
+    // ─── Duplicate checks (used to return 409 Conflict) ───────────
+    // Rule: one developer cannot own two projects with the same title.
+
+    boolean existsByOwner_DeveloperIdAndTitleIgnoreCase(Long ownerId, String title);
+
+    boolean existsByOwner_DeveloperIdAndTitleIgnoreCaseAndProjectIdNot(Long ownerId, String title, Long projectId);
+
     /**
      * Skill-based project search: returns projects whose team has the skill,
      * i.e. the owner OR any project member has a skill with that name
