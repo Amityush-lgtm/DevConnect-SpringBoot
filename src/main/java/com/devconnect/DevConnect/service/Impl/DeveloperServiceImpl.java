@@ -12,6 +12,7 @@ import com.devconnect.DevConnect.mapper.ProjectMapper;
 import com.devconnect.DevConnect.model.Developer;
 import com.devconnect.DevConnect.model.Skill;
 import com.devconnect.DevConnect.repository.DeveloperRepository;
+import com.devconnect.DevConnect.repository.ProjectRepository;
 import com.devconnect.DevConnect.repository.SkillRepository;
 import com.devconnect.DevConnect.service.DeveloperService;
 import org.springframework.stereotype.Service;
@@ -35,15 +36,18 @@ public class DeveloperServiceImpl implements DeveloperService {
 
     private final DeveloperRepository developerRepository;
     private final SkillRepository skillRepository;
+    private final ProjectRepository projectRepository;
     private final DeveloperMapper developerMapper;
     private final ProjectMapper projectMapper;
 
     DeveloperServiceImpl(DeveloperRepository developerRepository,
                          SkillRepository skillRepository,
+                         ProjectRepository projectRepository,
                          DeveloperMapper developerMapper,
                          ProjectMapper projectMapper) {
         this.developerRepository = developerRepository;
         this.skillRepository = skillRepository;
+        this.projectRepository = projectRepository;
         this.developerMapper = developerMapper;
         this.projectMapper = projectMapper;
     }
@@ -117,10 +121,13 @@ public class DeveloperServiceImpl implements DeveloperService {
     @Override
     @Transactional(readOnly = true)
     public List<ProjectResponseDTO> getProjectsByDeveloperId(Long developerId) {
-        Developer developer = findDeveloperOrThrow(developerId);
+        // Missing developer → 404 (an existing developer with no projects → empty list → 204).
+        if (!developerRepository.existsById(developerId)) {
+            throw new ResourceNotFoundException("Developer", developerId);
+        }
 
-        // Navigates the @OneToMany(mappedBy = "owner") relationship defined on Developer.
-        return projectMapper.toResponseList(developer.getOwnedProjects());
+        // Query over the Project.owner relationship (the owning side of Developer.ownedProjects).
+        return projectMapper.toResponseList(projectRepository.findByOwner_DeveloperIdOrderByProjectIdAsc(developerId));
     }
 
     // ─── Helpers ──────────────────────────────────────────────────

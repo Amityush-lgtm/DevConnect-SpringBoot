@@ -48,7 +48,12 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
     /** Derived Query : SELECT * FROM developers WHERE phone_number = ? */
     Optional<Developer> findByPhoneNumber(String phoneNumber);
 
-    /** Derived Query : SELECT * FROM developers WHERE email = ? OR phone_number = ? */
+    /**
+     * Derived Query : SELECT * FROM developers WHERE email = ? OR phone_number = ?
+     * Not used by the service: if the email matches one developer and the phone number
+     * another, this throws IncorrectResultSizeDataAccessException. The service uses the
+     * separate existsBy... checks below instead.
+     */
     Optional<Developer> findByEmailOrPhoneNumber(String email, String phoneNumber);
 
     // ─── Duplicate checks (used to return 409 Conflict) ───────────
@@ -72,9 +77,12 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
      *   - Selects distinct Developer objects
      *   - Joins on the skills collection
      *   - Filters where skill name matches (case insensitive)
+     *   - DISTINCT guarantees each developer appears once even though the
+     *     query joins a collection; ORDER BY gives a stable result order
      */
     @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s" +
-            " WHERE LOWER(s.name) = LOWER(:skillName)")
+            " WHERE LOWER(s.name) = LOWER(:skillName)" +
+            " ORDER BY d.developerId")
     List<Developer> findDevelopersBySkill(@Param("skillName") String skill);
 
 }
