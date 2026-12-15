@@ -4,6 +4,7 @@ import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
 import com.devconnect.DevConnect.dto.developer.PatchDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.UpdateDeveloperRequestDTO;
+import com.devconnect.DevConnect.dto.project.ProjectResponseDTO;
 
 import java.util.List;
 
@@ -31,5 +32,8 @@ public interface DeveloperService {
 
     /** Partial update (PATCH): changes only the fields that were sent. */
     DeveloperResponseDTO updateDeveloper(Long developerId, PatchDeveloperRequestDTO requestDTO);
+
+    /** Returns the projects owned by the developer, via the Developer.ownedProjects relationship. */
+    List<ProjectResponseDTO> getProjectsByDeveloperId(Long developerId);
 
 }

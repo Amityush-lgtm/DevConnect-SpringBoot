@@ -4,6 +4,7 @@ import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
 import com.devconnect.DevConnect.dto.developer.PatchDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.UpdateDeveloperRequestDTO;
+import com.devconnect.DevConnect.dto.project.ProjectResponseDTO;
 import com.devconnect.DevConnect.exception.DuplicateResourceException;
 import com.devconnect.DevConnect.exception.ResourceNotFoundException;
 import com.devconnect.DevConnect.model.Developer;
@@ -151,6 +152,18 @@ public class DeveloperServiceImpl implements DeveloperService {
         }
 
         return DeveloperResponseDTO.from(developerRepository.saveAndFlush(developer));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProjectResponseDTO> getProjectsByDeveloperId(Long developerId) {
+        Developer developer = findDeveloperOrThrow(developerId);
+
+        // Navigates the @OneToMany(mappedBy = "owner") relationship defined on Developer.
+        return developer.getOwnedProjects()
+                .stream()
+                .map(ProjectResponseDTO::from)
+                .toList();
     }
 
     // ─── Helpers ──────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
 import com.devconnect.DevConnect.dto.developer.PatchDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.UpdateDeveloperRequestDTO;
+import com.devconnect.DevConnect.dto.project.ProjectResponseDTO;
 import com.devconnect.DevConnect.service.DeveloperService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -90,6 +91,18 @@ public class DeveloperController {
     public ResponseEntity<DeveloperResponseDTO> updateDeveloper(@PathVariable Long id,
                                                                 @Valid @RequestBody PatchDeveloperRequestDTO request) {
         return ResponseEntity.ok(developerService.updateDeveloper(id, request));
+    }
+
+    /** GET /api/v1/developers/{id}/projects → 200 with owned projects, 204 if none, 404 if developer not found. */
+    @GetMapping("/{id}/projects")
+    public ResponseEntity<List<ProjectResponseDTO>> getProjectsByDeveloperId(@PathVariable Long id) {
+        List<ProjectResponseDTO> projects = developerService.getProjectsByDeveloperId(id);
+
+        if (projects.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+
+        return ResponseEntity.ok(projects);
     }
 
 }
