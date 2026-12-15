@@ -7,6 +7,8 @@ import com.devconnect.DevConnect.dto.developer.UpdateDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.project.ProjectResponseDTO;
 import com.devconnect.DevConnect.exception.DuplicateResourceException;
 import com.devconnect.DevConnect.exception.ResourceNotFoundException;
+import com.devconnect.DevConnect.mapper.DeveloperMapper;
+import com.devconnect.DevConnect.mapper.ProjectMapper;
 import com.devconnect.DevConnect.model.Developer;
 import com.devconnect.DevConnect.model.Skill;
 import com.devconnect.DevConnect.repository.DeveloperRepository;
@@ -20,6 +22,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Business logic for developers: loads entities through repositories, applies the
+ * duplicate rules (409) and existence rules (404), and delegates all DTO ⇄ entity
+ * conversion to {@link DeveloperMapper} / {@link ProjectMapper}.
+ */
 @Service
 public class DeveloperServiceImpl implements DeveloperService {
 
@@ -28,130 +35,83 @@ public class DeveloperServiceImpl implements DeveloperService {
 
     private final DeveloperRepository developerRepository;
     private final SkillRepository skillRepository;
+    private final DeveloperMapper developerMapper;
+    private final ProjectMapper projectMapper;
 
-    DeveloperServiceImpl(DeveloperRepository developerRepository, SkillRepository skillRepository) {
+    DeveloperServiceImpl(DeveloperRepository developerRepository,
+                         SkillRepository skillRepository,
+                         DeveloperMapper developerMapper,
+                         ProjectMapper projectMapper) {
         this.developerRepository = developerRepository;
         this.skillRepository = skillRepository;
+        this.developerMapper = developerMapper;
+        this.projectMapper = projectMapper;
     }
 
 
     @Override
     @Transactional(readOnly = true)
     public List<DeveloperResponseDTO> getAllDevelopers() {
-        return developerRepository.findAll()
-                .stream()
-                .map(DeveloperResponseDTO::from)
-                .toList();
+        return developerMapper.toResponseList(developerRepository.findAll());
     }
 
     @Override
     @Transactional(readOnly = true)
     public DeveloperResponseDTO getDeveloperByID(Long developerId) {
-        return DeveloperResponseDTO.from(findDeveloperOrThrow(developerId));
+        return developerMapper.toResponse(findDeveloperOrThrow(developerId));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<DeveloperResponseDTO> getDevelopersBySkill(String skill) {
-        return developerRepository.findDevelopersBySkill(skill.trim())
-                .stream()
-                .map(DeveloperResponseDTO::from)
-                .toList();
+        return developerMapper.toResponseList(developerRepository.findDevelopersBySkill(skill.trim()));
     }
 
     @Override
     @Transactional
     public DeveloperResponseDTO addDeveloper(CreateDeveloperRequestDTO requestDTO) {
-        String email = requestDTO.getEmail().trim();
-        String phoneNumber = requestDTO.getPhoneNumber().trim();
+        // Duplicate rules → 409 Conflict
+        ensureEmailAvailable(requestDTO.getEmail().trim(), null);
+        ensurePhoneNumberAvailable(requestDTO.getPhoneNumber().trim(), null);
 
-        // Duplicate checks → 409 Conflict
-        if (developerRepository.existsByEmailIgnoreCase(email)) {
-            throw new DuplicateResourceException("A developer with email '" + email + "' already exists");
-        }
-        if (developerRepository.existsByPhoneNumber(phoneNumber)) {
-            throw new DuplicateResourceException("A developer with phone number '" + phoneNumber + "' already exists");
-        }
+        Developer newDeveloper = developerMapper.toEntity(requestDTO, resolveSkills(requestDTO.getSkills()));
 
-        Developer newDeveloper = new Developer();
-        newDeveloper.setName(requestDTO.getName().trim());
-        newDeveloper.setEmail(email);
-        newDeveloper.setPhoneNumber(phoneNumber);
-        newDeveloper.setBio(requestDTO.getBio());
-        newDeveloper.setCity(blankToNull(requestDTO.getCity()));
-        newDeveloper.setYearsOfExperience(requestDTO.getYearsOfExperience());
-        newDeveloper.setGithubInURL(blankToNull(requestDTO.getGitHubUrl()));
-        newDeveloper.setLinkedInURL(blankToNull(requestDTO.getLinkedInUrl()));
-        newDeveloper.setSkills(resolveSkills(requestDTO.getSkills()));
-
-        Developer savedDeveloper = developerRepository.saveAndFlush(newDeveloper);
-
-        return DeveloperResponseDTO.from(savedDeveloper);
+        return developerMapper.toResponse(developerRepository.saveAndFlush(newDeveloper));
     }
 
     @Override
     @Transactional
     public DeveloperResponseDTO replaceDeveloper(Long developerId, UpdateDeveloperRequestDTO requestDTO) {
+        // Load the existing entity: its id and createdAt are preserved.
         Developer developer = findDeveloperOrThrow(developerId);
 
-        String email = requestDTO.getEmail().trim();
-        String phoneNumber = requestDTO.getPhoneNumber().trim();
-        ensureEmailAvailable(email, developerId);
-        ensurePhoneNumberAvailable(phoneNumber, developerId);
+        ensureEmailAvailable(requestDTO.getEmail().trim(), developerId);
+        ensurePhoneNumberAvailable(requestDTO.getPhoneNumber().trim(), developerId);
 
-        // Full update: every field is overwritten, omitted optional fields are cleared.
-        developer.setName(requestDTO.getName().trim());
-        developer.setEmail(email);
-        developer.setPhoneNumber(phoneNumber);
-        developer.setBio(requestDTO.getBio());
-        developer.setCity(blankToNull(requestDTO.getCity()));
-        developer.setYearsOfExperience(requestDTO.getYearsOfExperience());
-        developer.setGithubInURL(blankToNull(requestDTO.getGitHubUrl()));
-        developer.setLinkedInURL(blankToNull(requestDTO.getLinkedInUrl()));
-        developer.setSkills(resolveSkills(requestDTO.getSkills()));
+        developerMapper.applyFullUpdate(developer, requestDTO, resolveSkills(requestDTO.getSkills()));
 
-        return DeveloperResponseDTO.from(developerRepository.saveAndFlush(developer));
+        return developerMapper.toResponse(developerRepository.saveAndFlush(developer));
     }
 
     @Override
     @Transactional
     public DeveloperResponseDTO updateDeveloper(Long developerId, PatchDeveloperRequestDTO requestDTO) {
+        // Load the existing entity: its id and createdAt are preserved.
         Developer developer = findDeveloperOrThrow(developerId);
 
-        // Partial update: only fields that were sent (non-null) are changed.
-        if (requestDTO.getName() != null) {
-            developer.setName(requestDTO.getName().trim());
-        }
+        // Duplicate rules apply only to the unique fields that were actually sent.
         if (requestDTO.getEmail() != null) {
-            String email = requestDTO.getEmail().trim();
-            ensureEmailAvailable(email, developerId);
-            developer.setEmail(email);
+            ensureEmailAvailable(requestDTO.getEmail().trim(), developerId);
         }
         if (requestDTO.getPhoneNumber() != null) {
-            String phoneNumber = requestDTO.getPhoneNumber().trim();
-            ensurePhoneNumberAvailable(phoneNumber, developerId);
-            developer.setPhoneNumber(phoneNumber);
-        }
-        if (requestDTO.getBio() != null) {
-            developer.setBio(requestDTO.getBio());
-        }
-        if (requestDTO.getCity() != null) {
-            developer.setCity(blankToNull(requestDTO.getCity()));
-        }
-        if (requestDTO.getYearsOfExperience() != null) {
-            developer.setYearsOfExperience(requestDTO.getYearsOfExperience());
-        }
-        if (requestDTO.getGitHubUrl() != null) {
-            developer.setGithubInURL(blankToNull(requestDTO.getGitHubUrl()));
-        }
-        if (requestDTO.getLinkedInUrl() != null) {
-            developer.setLinkedInURL(blankToNull(requestDTO.getLinkedInUrl()));
-        }
-        if (requestDTO.getSkills() != null) {
-            developer.setSkills(resolveSkills(requestDTO.getSkills()));
+            ensurePhoneNumberAvailable(requestDTO.getPhoneNumber().trim(), developerId);
         }
 
-        return DeveloperResponseDTO.from(developerRepository.saveAndFlush(developer));
+        // Skills are resolved only if sent; null tells the mapper to leave them unchanged.
+        List<Skill> skills = requestDTO.getSkills() != null ? resolveSkills(requestDTO.getSkills()) : null;
+        developerMapper.applyPartialUpdate(developer, requestDTO, skills);
+
+        return developerMapper.toResponse(developerRepository.saveAndFlush(developer));
     }
 
     @Override
@@ -160,10 +120,7 @@ public class DeveloperServiceImpl implements DeveloperService {
         Developer developer = findDeveloperOrThrow(developerId);
 
         // Navigates the @OneToMany(mappedBy = "owner") relationship defined on Developer.
-        return developer.getOwnedProjects()
-                .stream()
-                .map(ProjectResponseDTO::from)
-                .toList();
+        return projectMapper.toResponseList(developer.getOwnedProjects());
     }
 
     // ─── Helpers ──────────────────────────────────────────────────
@@ -173,21 +130,29 @@ public class DeveloperServiceImpl implements DeveloperService {
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", developerId));
     }
 
+    /** @param developerId the developer being updated (excluded from the check), or null on create */
     private void ensureEmailAvailable(String email, Long developerId) {
-        if (developerRepository.existsByEmailIgnoreCaseAndDeveloperIdNot(email, developerId)) {
+        boolean taken = developerId == null
+                ? developerRepository.existsByEmailIgnoreCase(email)
+                : developerRepository.existsByEmailIgnoreCaseAndDeveloperIdNot(email, developerId);
+        if (taken) {
             throw new DuplicateResourceException("A developer with email '" + email + "' already exists");
         }
     }
 
+    /** @param developerId the developer being updated (excluded from the check), or null on create */
     private void ensurePhoneNumberAvailable(String phoneNumber, Long developerId) {
-        if (developerRepository.existsByPhoneNumberAndDeveloperIdNot(phoneNumber, developerId)) {
+        boolean taken = developerId == null
+                ? developerRepository.existsByPhoneNumber(phoneNumber)
+                : developerRepository.existsByPhoneNumberAndDeveloperIdNot(phoneNumber, developerId);
+        if (taken) {
             throw new DuplicateResourceException("A developer with phone number '" + phoneNumber + "' already exists");
         }
     }
 
     /**
-     * Turns skill names into Skill entities: existing skills are reused (matched
-     * case insensitively), unknown ones are created. Duplicate names are ignored.
+     * Resolves skill names to Skill entities through SkillRepository: existing skills are
+     * reused (matched case insensitively), unknown ones are created. Duplicate names are ignored.
      */
     private List<Skill> resolveSkills(List<String> skillNames) {
         if (skillNames == null) {
@@ -207,9 +172,5 @@ public class DeveloperServiceImpl implements DeveloperService {
             skills.add(skill);
         }
         return skills;
-    }
-
-    private static String blankToNull(String value) {
-        return (value == null || value.isBlank()) ? null : value.trim();
     }
 }

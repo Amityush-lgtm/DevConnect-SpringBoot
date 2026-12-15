@@ -1,7 +1,5 @@
 package com.devconnect.DevConnect.dto.project;
 
-import com.devconnect.DevConnect.model.Developer;
-import com.devconnect.DevConnect.model.Project;
 import com.devconnect.DevConnect.model.ProjectStatus;
 
 import java.time.LocalDateTime;
@@ -24,26 +22,27 @@ public class ProjectResponseDTO {
     private LocalDateTime updatedAt;
 
     /**
-     * Creates a {@link ProjectResponseDTO} from a {@link Project} entity.
-     * Must be called inside a transaction, because owner and members are lazily loaded.
+     * Built by {@link com.devconnect.DevConnect.mapper.ProjectMapper#toResponse}.
+     * The DTO is a plain, immutable data holder; it has no knowledge of entities.
      */
-    public static ProjectResponseDTO from(Project project) {
-        ProjectResponseDTO response = new ProjectResponseDTO();
-        response.id = project.getProjectId();
-        response.title = project.getTitle();
-        response.description = project.getDescription();
-        response.status = project.getStatus();
-
-        Developer owner = project.getOwner();
-        if (owner != null) {
-            response.ownerId = owner.getDeveloperId();
-            response.ownerName = owner.getName();
-        }
-
-        response.memberCount = project.getMembers() == null ? 0 : project.getMembers().size();
-        response.createdAt = project.getCreatedAt();
-        response.updatedAt = project.getUpdatedAt();
-        return response;
+    public ProjectResponseDTO(Long id,
+                              String title,
+                              String description,
+                              ProjectStatus status,
+                              Long ownerId,
+                              String ownerName,
+                              int memberCount,
+                              LocalDateTime createdAt,
+                              LocalDateTime updatedAt) {
+        this.id = id;
+        this.title = title;
+        this.description = description;
+        this.status = status;
+        this.ownerId = ownerId;
+        this.ownerName = ownerName;
+        this.memberCount = memberCount;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
     // ─── Getters (required by Jackson to serialize the response) ───

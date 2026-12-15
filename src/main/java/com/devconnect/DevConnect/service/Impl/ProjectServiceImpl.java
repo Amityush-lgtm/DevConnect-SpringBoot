@@ -6,9 +6,9 @@ import com.devconnect.DevConnect.dto.project.ProjectResponseDTO;
 import com.devconnect.DevConnect.dto.project.UpdateProjectRequestDTO;
 import com.devconnect.DevConnect.exception.DuplicateResourceException;
 import com.devconnect.DevConnect.exception.ResourceNotFoundException;
+import com.devconnect.DevConnect.mapper.ProjectMapper;
 import com.devconnect.DevConnect.model.Developer;
 import com.devconnect.DevConnect.model.Project;
-import com.devconnect.DevConnect.model.ProjectStatus;
 import com.devconnect.DevConnect.repository.DeveloperRepository;
 import com.devconnect.DevConnect.repository.ProjectRepository;
 import com.devconnect.DevConnect.service.ProjectService;
@@ -17,105 +17,90 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Business logic for projects: resolves the owner through DeveloperRepository (404 if missing),
+ * applies the duplicate-title rule (409), and delegates all DTO ⇄ entity conversion to
+ * {@link ProjectMapper}.
+ */
 @Service
 public class ProjectServiceImpl implements ProjectService {
 
     private final ProjectRepository projectRepository;
     private final DeveloperRepository developerRepository;
+    private final ProjectMapper projectMapper;
 
-    ProjectServiceImpl(ProjectRepository projectRepository, DeveloperRepository developerRepository) {
+    ProjectServiceImpl(ProjectRepository projectRepository,
+                       DeveloperRepository developerRepository,
+                       ProjectMapper projectMapper) {
         this.projectRepository = projectRepository;
         this.developerRepository = developerRepository;
+        this.projectMapper = projectMapper;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ProjectResponseDTO> getAllProjects() {
-        return projectRepository.findAll()
-                .stream()
-                .map(ProjectResponseDTO::from)
-                .toList();
+        return projectMapper.toResponseList(projectRepository.findAll());
     }
 
     @Override
     @Transactional(readOnly = true)
     public ProjectResponseDTO getProjectById(Long projectId) {
-        return ProjectResponseDTO.from(findProjectOrThrow(projectId));
+        return projectMapper.toResponse(findProjectOrThrow(projectId));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ProjectResponseDTO> getProjectsBySkill(String skill) {
-        return projectRepository.findProjectsByTeamSkill(skill.trim())
-                .stream()
-                .map(ProjectResponseDTO::from)
-                .toList();
+        return projectMapper.toResponseList(projectRepository.findProjectsByTeamSkill(skill.trim()));
     }
 
     @Override
     @Transactional
     public ProjectResponseDTO addProject(CreateProjectRequestDTO requestDTO) {
+        // Resolve the related entity through its repository before assigning it.
         Developer owner = findDeveloperOrThrow(requestDTO.getOwnerId());
-        String title = requestDTO.getTitle().trim();
+        ensureTitleAvailable(owner, requestDTO.getTitle().trim(), null);
 
-        if (projectRepository.existsByOwner_DeveloperIdAndTitleIgnoreCase(owner.getDeveloperId(), title)) {
-            throw duplicateTitle(owner, title);
-        }
+        Project project = projectMapper.toEntity(requestDTO, owner);
 
-        Project project = new Project();
-        project.setTitle(title);
-        project.setDescription(requestDTO.getDescription());
-        project.setStatus(requestDTO.getStatus() != null ? requestDTO.getStatus() : ProjectStatus.OPEN);
-        project.setOwner(owner);
-
-        return ProjectResponseDTO.from(projectRepository.saveAndFlush(project));
+        return projectMapper.toResponse(projectRepository.saveAndFlush(project));
     }
 
     @Override
     @Transactional
     public ProjectResponseDTO replaceProject(Long projectId, UpdateProjectRequestDTO requestDTO) {
+        // Load the existing entity: its id and createdAt are preserved.
         Project project = findProjectOrThrow(projectId);
         Developer owner = findDeveloperOrThrow(requestDTO.getOwnerId());
-        String title = requestDTO.getTitle().trim();
+        ensureTitleAvailable(owner, requestDTO.getTitle().trim(), projectId);
 
-        ensureTitleAvailable(owner, title, projectId);
+        projectMapper.applyFullUpdate(project, requestDTO, owner);
 
-        // Full update: every field is overwritten.
-        project.setTitle(title);
-        project.setDescription(requestDTO.getDescription());
-        project.setStatus(requestDTO.getStatus());
-        project.setOwner(owner);
-
-        return ProjectResponseDTO.from(projectRepository.saveAndFlush(project));
+        return projectMapper.toResponse(projectRepository.saveAndFlush(project));
     }
 
     @Override
     @Transactional
     public ProjectResponseDTO updateProject(Long projectId, PatchProjectRequestDTO requestDTO) {
+        // Load the existing entity: its id and createdAt are preserved.
         Project project = findProjectOrThrow(projectId);
 
-        // Partial update: only fields that were sent (non-null) are changed.
-        Developer owner = requestDTO.getOwnerId() != null
+        // Resolve the new owner only if one was sent; null tells the mapper to keep the current owner.
+        Developer newOwner = requestDTO.getOwnerId() != null
                 ? findDeveloperOrThrow(requestDTO.getOwnerId())
-                : project.getOwner();
-        String title = requestDTO.getTitle() != null
-                ? requestDTO.getTitle().trim()
-                : project.getTitle();
+                : null;
 
-        if (requestDTO.getOwnerId() != null || requestDTO.getTitle() != null) {
-            ensureTitleAvailable(owner, title, projectId);
+        // The title rule depends on the resulting owner + title, so check it if either changes.
+        if (newOwner != null || requestDTO.getTitle() != null) {
+            Developer resultingOwner = newOwner != null ? newOwner : project.getOwner();
+            String resultingTitle = requestDTO.getTitle() != null ? requestDTO.getTitle().trim() : project.getTitle();
+            ensureTitleAvailable(resultingOwner, resultingTitle, projectId);
         }
 
-        project.setOwner(owner);
-        project.setTitle(title);
-        if (requestDTO.getDescription() != null) {
-            project.setDescription(requestDTO.getDescription());
-        }
-        if (requestDTO.getStatus() != null) {
-            project.setStatus(requestDTO.getStatus());
-        }
+        projectMapper.applyPartialUpdate(project, requestDTO, newOwner);
 
-        return ProjectResponseDTO.from(projectRepository.saveAndFlush(project));
+        return projectMapper.toResponse(projectRepository.saveAndFlush(project));
     }
 
     // ─── Helpers ──────────────────────────────────────────────────
@@ -130,15 +115,19 @@ public class ProjectServiceImpl implements ProjectService {
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", developerId));
     }
 
+    /**
+     * Rule: one developer cannot own two projects with the same title (case insensitive).
+     *
+     * @param projectId the project being updated (excluded from the check), or null on create
+     */
     private void ensureTitleAvailable(Developer owner, String title, Long projectId) {
-        if (projectRepository.existsByOwner_DeveloperIdAndTitleIgnoreCaseAndProjectIdNot(
-                owner.getDeveloperId(), title, projectId)) {
-            throw duplicateTitle(owner, title);
+        boolean taken = projectId == null
+                ? projectRepository.existsByOwner_DeveloperIdAndTitleIgnoreCase(owner.getDeveloperId(), title)
+                : projectRepository.existsByOwner_DeveloperIdAndTitleIgnoreCaseAndProjectIdNot(
+                        owner.getDeveloperId(), title, projectId);
+        if (taken) {
+            throw new DuplicateResourceException(
+                    "Developer " + owner.getDeveloperId() + " already owns a project titled '" + title + "'");
         }
-    }
-
-    private static DuplicateResourceException duplicateTitle(Developer owner, String title) {
-        return new DuplicateResourceException(
-                "Developer " + owner.getDeveloperId() + " already owns a project titled '" + title + "'");
     }
 }
