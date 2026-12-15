@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,24 +39,29 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
     // Spring reads the method NAME and generates SQL automatically.
     // This is called "Query Method Derivation".
 
-    /**
-     * Derived Query : SELECT * FROM developers WHERE email = ?
-     * @param email
-     * @return
-     */
+    /** Derived Query : SELECT * FROM developers WHERE email = ? */
     Optional<Developer> findByEmail(String email);
 
-    /*
-    SELECT * FROM developers WHERE email LIKE %domainName%
-     */
+    /** Derived Query : SELECT * FROM developers WHERE email LIKE %domainName% */
     List<Developer> findByEmailContaining(String domainName);
 
-    /**
-     * Derived Query : SELECT * FROM developers WHERE phone_number = ?
-     * @param phoneNumber
-     * @return
-     */
+    /** Derived Query : SELECT * FROM developers WHERE phone_number = ? */
     Optional<Developer> findByPhoneNumber(String phoneNumber);
+
+    /** Derived Query : SELECT * FROM developers WHERE email = ? OR phone_number = ? */
+    Optional<Developer> findByEmailOrPhoneNumber(String email, String phoneNumber);
+
+    // ─── Duplicate checks (used to return 409 Conflict) ───────────
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByPhoneNumber(String phoneNumber);
+
+    /** True if ANOTHER developer (not the one being updated) already uses this email. */
+    boolean existsByEmailIgnoreCaseAndDeveloperIdNot(String email, Long developerId);
+
+    /** True if ANOTHER developer (not the one being updated) already uses this phone number. */
+    boolean existsByPhoneNumberAndDeveloperIdNot(String phoneNumber, Long developerId);
 
     /**
      * Custom JPQL query for skill-based search.
@@ -70,23 +74,7 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
      *   - Filters where skill name matches (case insensitive)
      */
     @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s" +
-            " WHERE LOWER(s) = LOWER(:skillName)")
+            " WHERE LOWER(s.name) = LOWER(:skillName)")
     List<Developer> findDevelopersBySkill(@Param("skillName") String skill);
-
-    /**
-     * Derived Query : SELECT * FROM developers WHERE email = ? OR phone_number = ?
-     * @param phoneNumber
-     * @param email
-     * @return
-     */
-
-
-    Optional<Developer> findByEmailOrPhoneNumber(String email, String phoneNumber);
-
-    @Query(value = "SELECT COUNT FROM developers WHERE " +
-            "email = :email OR phone_number = :phoneNumber", nativeQuery = true)
-    public boolean existsByEmailOrPhoneNumber(@Param("email") String email, @Param("phoneNumber") String phoneNumber);
-
-
 
 }

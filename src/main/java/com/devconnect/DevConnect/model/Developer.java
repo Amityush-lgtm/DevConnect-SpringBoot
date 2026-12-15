@@ -148,14 +148,15 @@ public class Developer {
         return skills;
     }
 
-    // Is this method safe?
+    /** Replaces the developer's skills with the given list (used by full and partial updates). */
     public void setSkills(List<Skill> skills) {
         if (this.skills == null) {
             this.skills = new ArrayList<>();
         }
-
-        this.skills.addAll(skills);
-
+        this.skills.clear();
+        if (skills != null) {
+            this.skills.addAll(skills);
+        }
     }
 
     public void addSkill(Skill skill) {
@@ -167,10 +168,12 @@ public class Developer {
 
     public void addSkills(List<Skill> skills) {
         if (skills == null) {
-            this.skills = skills;
-        } else {
-            this.skills.addAll(skills);
+            return;
         }
+        if (this.skills == null) {
+            this.skills = new ArrayList<>();
+        }
+        this.skills.addAll(skills);
     }
 
     public String getLinkedInURL() {
