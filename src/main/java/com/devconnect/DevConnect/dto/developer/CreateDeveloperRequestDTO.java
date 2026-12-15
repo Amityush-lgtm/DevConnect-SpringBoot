@@ -2,6 +2,11 @@ package com.devconnect.DevConnect.dto.developer;
 
 import jakarta.validation.constraints.*;
 
+import java.util.List;
+
+/**
+ * Request body for POST /api/v1/developers.
+ */
 public class CreateDeveloperRequestDTO {
 
     @NotBlank(message = "Name is required and must not be blank")
@@ -13,15 +18,15 @@ public class CreateDeveloperRequestDTO {
     private String email;
 
     @NotBlank(message = "Phone Number is required and must not be blank")
-    @Pattern(
-            regexp = "",
-            message = ""
-    )
+    @Pattern(regexp = DeveloperValidation.PHONE_REGEX, message = DeveloperValidation.PHONE_MESSAGE)
     private String phoneNumber;
 
+    @NotBlank(message = "Bio is required and must not be blank")
     @Size(max = 2000, message = "Bio must not exceed 2000 characters")
-    @NotBlank
     private String bio;
+
+    @Size(max = 100, message = "City must not exceed 100 characters")
+    private String city;
 
     @NotNull(message = "Years of experience is required")
     @Min(value = 0, message = "Years of experience cannot be negative")
@@ -33,41 +38,18 @@ public class CreateDeveloperRequestDTO {
      * but cannot start or end with a hyphen. Maximum 39 characters per GitHub rules.
      * This field is optional.
      */
-    @Pattern(
-            regexp = "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$",
-            message = "GitHub username must be 1–39 characters and may only contain " +
-                    "alphanumeric characters or single hyphens, and cannot begin or end with a hyphen"
-    )
+    @Pattern(regexp = DeveloperValidation.GITHUB_REGEX, message = DeveloperValidation.GITHUB_MESSAGE)
     private String gitHubUrl;
 
     @Size(max = 255, message = "LinkedIn URL must not exceed 255 characters")
     private String linkedInUrl;
 
-    // -------------------------------------------------------------------------
-    // Constructors
-    // -------------------------------------------------------------------------
+    /** Skill names, e.g. ["Java", "Spring"]. Unknown skills are created automatically. Optional. */
+    private List<@NotBlank(message = "Skill names must not be blank") String> skills;
 
     public CreateDeveloperRequestDTO() {
         // Default constructor required by Jackson for JSON deserialization
     }
-
-    public CreateDeveloperRequestDTO(
-            String name,
-            String email,
-            String phoneNumber,
-            String bio,
-            Double yearsOfExperience,
-            String gitHubUrl,
-            String linkedInUrl) {
-        this.name = name;
-        this.email = email;
-        this.bio = bio;
-        this.yearsOfExperience = yearsOfExperience;
-        this.phoneNumber = phoneNumber;
-        this.gitHubUrl = gitHubUrl;
-        this.linkedInUrl = linkedInUrl;
-    }
-
 
     public String getName() {
         return name;
@@ -101,6 +83,14 @@ public class CreateDeveloperRequestDTO {
         this.bio = bio;
     }
 
+    public String getCity() {
+        return city;
+    }
+
+    public void setCity(String city) {
+        this.city = city;
+    }
+
     public Double getYearsOfExperience() {
         return yearsOfExperience;
     }
@@ -123,5 +113,13 @@ public class CreateDeveloperRequestDTO {
 
     public void setLinkedInUrl(String linkedInUrl) {
         this.linkedInUrl = linkedInUrl;
+    }
+
+    public List<String> getSkills() {
+        return skills;
+    }
+
+    public void setSkills(List<String> skills) {
+        this.skills = skills;
     }
 }

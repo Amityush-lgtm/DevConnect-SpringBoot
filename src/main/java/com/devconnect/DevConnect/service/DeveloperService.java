@@ -2,26 +2,34 @@ package com.devconnect.DevConnect.service;
 
 import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
-import com.devconnect.DevConnect.model.Developer;
+import com.devconnect.DevConnect.dto.developer.PatchDeveloperRequestDTO;
+import com.devconnect.DevConnect.dto.developer.UpdateDeveloperRequestDTO;
 
 import java.util.List;
-import java.util.Map;
 
+/**
+ * Business operations for developers.
+ * Works with DTOs at its boundary so entities never leak to the controller.
+ *
+ * Throws ResourceNotFoundException (404) when a developer does not exist and
+ * DuplicateResourceException (409) when an email or phone number is already in use.
+ */
 public interface DeveloperService {
 
-    /*
-    Returns all the developers present in the Developer Store
-     */
-    public List<Developer> getAllDevelopers();
+    /** Returns all the developers present in the database. */
+    List<DeveloperResponseDTO> getAllDevelopers();
 
-    public DeveloperResponseDTO getDeveloperByID(Long developerId);
+    DeveloperResponseDTO getDeveloperByID(Long developerId);
 
-    public List<Developer> getDevelopersBySkill(String skill);
+    /** Returns developers who have the given skill (case insensitive). */
+    List<DeveloperResponseDTO> getDevelopersBySkill(String skill);
 
-    public DeveloperResponseDTO addDeveloper(CreateDeveloperRequestDTO requestDTO);
+    DeveloperResponseDTO addDeveloper(CreateDeveloperRequestDTO requestDTO);
 
-    public Developer replaceDeveloper(Long developerId, Developer newDeveloper);
+    /** Full update (PUT): replaces every field of the developer. */
+    DeveloperResponseDTO replaceDeveloper(Long developerId, UpdateDeveloperRequestDTO requestDTO);
 
-    public Developer updateDeveloper(Long developerId, Map<String, Object> updatedValues);
+    /** Partial update (PATCH): changes only the fields that were sent. */
+    DeveloperResponseDTO updateDeveloper(Long developerId, PatchDeveloperRequestDTO requestDTO);
 
 }
